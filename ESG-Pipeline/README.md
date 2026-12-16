@@ -23,6 +23,62 @@ Final Excel + live dashboard
 
 ---
 
+## Goal of this pipeline
+
+ConsciESG needs ESG data for **300–1,000 companies per week**. Doing this by hand means finding every report, reading 100+ pages and typing the values into a spreadsheet, which takes hours per company. This pipeline does the whole job automatically:
+
+- **find** each company's sustainability and annual reports on its website;
+- **extract** the 17 ConsciESG metrics from them with AI, for every year from 2018 to 2025;
+- **check** the values and decide which one is final;
+- **deliver** one Excel file in the same layout as ConsciESG's validated database, with the uncertain values flagged for a human to review.
+
+It has to stay **accurate** (every change is measured against hand-validated data), **cheap** (no company or PDF is ever processed twice) and **hands-off** (it runs in the background and recovers from crashes, restarts and empty AI credits).
+
+---
+
+## How it works, step by step
+
+### 1. Upload the company list → `pipeline_db.py`
+You upload an Excel or CSV file with two columns: `company` (the name) and `archive_url` (the page where the company publishes its reports). The pipeline then:
+- normalises each name (so "Adidas AG" and "adidas" count as the same company) and saves it in the SQLite database `fetch_work/pipeline.sqlite`;
+- **skips** companies that are already done, and processes only the **new** PDFs when a company gets a new link;
+- marks companies without a link as *needs URL*.
+
+### 2. Agent 1 finds the reports → `fetch_reports.py` (no AI, free)
+For each company, Agent 1:
+1. opens the reports page (a real Chromium browser is used for websites built with JavaScript) and collects every PDF link;
+2. downloads each PDF and computes a **SHA-256 fingerprint**, so the same file found under two links is kept only once;
+3. **screens** the PDF and keeps it only if it names the company, contains ESG terms (emissions, water, waste, diversity…) and covers a year from 2018 to 2025;
+4. writes each decision to a journal (`fetch_work/fetch_log.jsonl`). The worker reads it live, so every kept PDF goes to Agent 2 straight away.
+
+### 3. Agent 2 extracts the metrics → `extract.py` (AI)
+For each kept PDF:
+1. the PDF is sent to the AI model, either **OpenAI GPT-4.1** or **Google Gemini**, chosen in `.env`;
+2. a fixed prompt describes the 17 metrics and their rules (for example: separate every year, ignore targets and forecasts, keep Scope 2 market- and location-based apart);
+3. the model must answer in a **strict JSON schema**: for every metric and year it gives the value, unit, source page, confidence (high/medium/low) and notes, for example when it calculated a value itself;
+4. the answer is saved as a checkpoint, so a finished PDF is never sent to the AI again, even after switching model.
+
+### 4. Both agents run at the same time → `pipeline_worker.py`
+The background worker runs Agent 1 (10 companies in parallel) and Agent 2 (4 PDFs in parallel) **simultaneously**, so extraction starts while reports are still being found. It:
+- **resumes** where it stopped after a crash, a restart or Ctrl+C;
+- keeps Windows awake while working, and only one worker can run at a time;
+- **pauses** instead of failing when OpenAI credits or the Gemini daily quota run out, then retries every 15 minutes;
+- can be paused, resumed or stopped from the dashboard or the command line.
+
+### 5. One final value per metric → `pipeline_results.py`
+A company usually publishes several reports that repeat the same numbers, sometimes with corrections. For each company, year and metric:
+1. **the newest report wins** (later reports contain restated, corrected figures);
+2. values the AI **calculated** itself are ranked below values written in the report;
+3. units are **standardised** to t CO₂e, t, m³ and % (for example kt → t, megalitres → m³, "thousand" multipliers resolved);
+4. a value is **flagged for review** when other reports give a different value, the AI calculated it, the unit was unclear, the confidence is low or the Scope 2 method is not specified.
+
+These rules raised accuracy from 66% to **80%** on 1,701 hand-validated values.
+
+### 6. Results and dashboard → `platform_pages/2_Batch_Pipeline.py`
+The Streamlit dashboard lets you upload the company list, follow **live progress bars** for both agents (with speed and time left), see failures, build the final Excel and run the accuracy check against a validated file.
+
+---
+
 ## What it does
 
 | | |
@@ -72,7 +128,7 @@ Compared with 1,701 hand-validated values for 77 companies (`Validated_Database_
 
 ## Daily use
 
-1. **Add companies** tab → upload an Excel/CSV with the columns `company` and `archive_url` (the company's reports page). `direct_pdf_links` and `notes` are optional; every sheet is read. `archive_links.xlsx` is an example with 300 companies.
+1. **Add companies** tab → upload an Excel/CSV with the columns `company` and `archive_url` (the company's reports page). `direct_pdf_links` and `notes` are optional; every sheet is read. Keep your company lists on your own computer: they are not uploaded to GitHub.
 2. The worker starts by itself. Follow it in the **Progress** tab.
 3. **Results & accuracy** → **Build the Excel file** → download (also saved in `outputs/`).
 4. Upload a hand-validated file in the same tab to measure accuracy after any change of prompt or model.
@@ -137,9 +193,8 @@ GEMINI_RPM=10                  # requests per minute allowed by your Gemini proj
 | `pipeline_db.py` | SQLite registry, Excel import, de-duplication, progress |
 | `pipeline_results.py` | final table, unit standardisation, review flags, Excel export, accuracy benchmark |
 | `platform_pages/2_Batch_Pipeline.py` | Streamlit dashboard (also a page of the ESG Report Intelligence app) |
-| `archive_links.xlsx` | example company list (300 companies) |
 | `PIPELINE_README.md` | short operating guide |
-| `.vscode/launch.json` | VS Code Run and Debug buttons |
+| `.vscode/launch.json` | VS Code Run and Debug buttons (1. Dashboard, 2. Worker, …) |
 
 Created automatically and **not** in Git (see `.gitignore`):
 
@@ -149,6 +204,7 @@ Created automatically and **not** in Git (see `.gitignore`):
 | `fetch_work/` | crawl journal, `pipeline.sqlite`, logs (`pipeline_worker.log`, `pipeline_fetch_output.log`) |
 | `outputs/` | extraction checkpoints and exported Excel files |
 | `.env`, `.venv/` | API keys and the Python environment |
+| `archive_links.xlsx` | your company list (kept private) |
 
 ---
 
