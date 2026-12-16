@@ -1,0 +1,7 @@
+# Never upload API keys, environments or data
+.env
+**/.env
+.venv/
+**/.venv/
+__pycache__/
+*.pyc

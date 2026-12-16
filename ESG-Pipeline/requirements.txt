@@ -1,0 +1,19 @@
+# Python 3.11 or newer
+# Agent 2 (extraction)
+openai>=1.66
+python-dotenv>=1.0
+pydantic>=2.7,<3
+pandas>=2.2
+openpyxl>=3.1
+pymupdf>=1.24
+pillow>=10.0
+# Agent 2 with Gemini instead of OpenAI (optional)
+google-genai>=1.20
+# Agent 1 (finding the report PDFs)
+requests>=2.31
+beautifulsoup4>=4.12
+# Optional browser for JavaScript report pages; after installing run:
+#   python -m playwright install chromium
+playwright>=1.44
+# Dashboard
+streamlit>=1.50

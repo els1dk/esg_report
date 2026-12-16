@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+outputs/
+reports/
+fetch_work/
+Claude outputs/
+
+# Company list stays private (keep it only on your own computer)
+archive_links.xlsx

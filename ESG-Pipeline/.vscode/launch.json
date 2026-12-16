@@ -1,0 +1,84 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "1. Dashboard (upload Excel, progress, results)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run",
+        "platform_pages/2_Batch_Pipeline.py"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "2. Worker (find reports + extract values)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_worker.py",
+      "args": [
+        "run"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Import archive_links.xlsx into the queue",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_worker.py",
+      "args": [
+        "import",
+        "archive_links.xlsx"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Status",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_worker.py",
+      "args": [
+        "status"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Retry failed",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_worker.py",
+      "args": [
+        "retry-failed"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Export final Excel",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_results.py",
+      "args": [
+        "export"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "First-time setup (bootstrap)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pipeline_worker.py",
+      "args": [
+        "bootstrap"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ]
+}
